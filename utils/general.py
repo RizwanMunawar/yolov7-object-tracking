@@ -8,7 +8,9 @@ import platform
 import random
 import re
 import subprocess
+import sys
 import time
+from importlib import metadata
 from pathlib import Path
 
 import cv2
@@ -17,6 +19,8 @@ import pandas as pd
 import torch
 import torchvision
 import yaml
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 
 from utils.torch_utils import init_torch_seeds
 
@@ -90,32 +94,48 @@ def check_git_status():
 
 
 def check_requirements(requirements='requirements.txt', exclude=()):
-    # Check installed dependencies meet requirements (pass *.txt file or list of packages)
-    import pkg_resources as pkg
+    """Check direct installed dependencies without the deprecated pkg_resources."""
     prefix = colorstr('red', 'bold', 'requirements:')
-    if isinstance(requirements, (str, Path)):  # requirements.txt file
+    source = requirements
+    if isinstance(requirements, (str, Path)):
         file = Path(requirements)
         if not file.exists():
             print(f"{prefix} {file.resolve()} not found, check failed.")
             return
-        requirements = [f'{x.name}{x.specifier}' for x in pkg.parse_requirements(file.open()) if x.name not in exclude]
-    else:  # list or tuple of packages
-        requirements = [x for x in requirements if x not in exclude]
+        source = file.resolve()
+        requirements = file.read_text(encoding='utf-8').splitlines()
 
-    n = 0  # number of packages updates
-    for r in requirements:
+    excluded = {canonicalize_name(name) for name in exclude}
+    n = 0
+    for line in requirements:
+        line = str(line).strip()
+        if not line or line.startswith('#'):
+            continue
+        # Preserve URL fragments while stripping inline requirements-file comments.
+        line = re.split(r'\s+#', line, maxsplit=1)[0].strip()
+        requirement = Requirement(line)
+        if canonicalize_name(requirement.name) in excluded:
+            continue
+        if requirement.marker and not requirement.marker.evaluate():
+            continue
+
         try:
-            pkg.require(r)
-        except Exception as e:  # DistributionNotFound or VersionConflict if requirements not met
-            n += 1
-            print(f"{prefix} {e.req} not found and is required by YOLOR, attempting auto-update...")
-            print(subprocess.check_output(f"pip install '{e.req}'", shell=True).decode())
+            installed = metadata.version(requirement.name)
+            satisfied = requirement.specifier.contains(installed, prereleases=True)
+        except metadata.PackageNotFoundError:
+            satisfied = False
 
-    if n:  # if packages updated
-        source = file.resolve() if 'file' in locals() else requirements
+        if not satisfied:
+            n += 1
+            print(f"{prefix} {requirement} not found or incompatible, attempting auto-update...")
+            print(subprocess.check_output(
+                [sys.executable, '-m', 'pip', 'install', str(requirement)], text=True
+            ))
+
+    if n:
         s = f"{prefix} {n} package{'s' * (n > 1)} updated per {source}\n" \
-            f"{prefix} ⚠️ {colorstr('bold', 'Restart runtime or rerun command for updates to take effect')}\n"
-        print(emojis(s))  # emoji-safe
+            f"{prefix} {colorstr('bold', 'Restart runtime or rerun command for updates to take effect')}\n"
+        print(emojis(s))
 
 
 def check_img_size(img_size, s=32):

@@ -131,10 +131,12 @@
 | `--project`             | `str`       | `runs/detect`                 | Directory to save results (`project/name`).                         |
 | `--name`                | `str`       | `runs/detect/object_tracking` | Name of the results folder inside the project directory.            |
 | `--exist-ok`            | `flag`      | `False`                       | Allow existing project/name without incrementing.                   |
-| `--no-trace`            | `flag`      | `False`                       | Do not trace the model during export.                               |
+| `--no-trace`            | `flag`      | `False`                       | Disable TorchScript tracing for inference.                               |
 | `--colored-trk`         | `flag`      | `False`                       | Assign a unique color to each track for visualization.              |
 | `--save-bbox-dim`       | `flag`      | `False`                       | Save bounding box dimensions in `.txt` tracks.                      |
 | `--save-with-object-id` | `flag`      | `False`                       | Save results with object ID in `.txt` files.                        |
+
+> Both detection and tracking automatically use eager PyTorch inference if `torch.jit.trace` is unavailable. On versions that support tracing, the default behavior is unchanged. Pass `--no-trace` to explicitly run eager inference.
 
 ### Results 📊
 <table>

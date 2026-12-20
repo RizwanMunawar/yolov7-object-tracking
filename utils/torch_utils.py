@@ -334,6 +334,20 @@ def revert_sync_batchnorm(module):
     return module_output
 
 
+def trace_model_if_supported(model, device, img_size, enabled=True):
+    """Keep eager inference available when PyTorch no longer provides JIT tracing."""
+    if not enabled:
+        return model
+
+    trace = getattr(getattr(torch, "jit", None), "trace", None)
+    if not callable(trace):
+        logger.warning("TorchScript tracing is unavailable in this PyTorch version; "
+                       "using eager inference instead (equivalent to --no-trace).")
+        return model
+
+    return TracedModel(model, device, img_size)
+
+
 class TracedModel(nn.Module):
 
     def __init__(self, model=None, device=None, img_size=(640,640)):
