@@ -13,7 +13,7 @@ from utils.general import check_img_size, check_requirements, \
                 scale_coords, xyxy2xywh, strip_optimizer, set_logging, \
                 increment_path
 from utils.plots import plot_one_box
-from utils.torch_utils import select_device, load_classifier, time_synchronized, TracedModel
+from utils.torch_utils import select_device, load_classifier, time_synchronized, trace_model_if_supported
 from utils.download import download, download_demo_video
 
 def detect():
@@ -58,8 +58,7 @@ def detect():
     stride = int(model.stride.max())  # model stride
     imgsz = check_img_size(imgsz, s=stride)  # check img_size
 
-    if trace:
-        model = TracedModel(model, device, opt.img_size)
+    model = trace_model_if_supported(model, device, imgsz, enabled=trace)
 
     if half:
         model.half()  # to FP16

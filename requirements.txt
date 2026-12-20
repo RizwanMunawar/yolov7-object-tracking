@@ -4,6 +4,7 @@
 matplotlib>=3.2.2
 numpy>=1.18.5
 opencv-python>=4.1.1
+packaging>=20.0
 Pillow>=7.1.2
 PyYAML>=5.3.1
 requests>=2.23.0
@@ -29,4 +30,3 @@ seaborn>=0.11.0
 ipython  # interactive notebook
 psutil  # system utilization
 thop  # FLOPs computation
-setuptools<=81.0.0
