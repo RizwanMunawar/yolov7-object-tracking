@@ -3,7 +3,11 @@
 # Base ----------------------------------------
 matplotlib>=3.2.2
 numpy>=1.18.5
+# Intel macOS uses the legacy PyTorch 2.2 CPU wheel built against NumPy 1.x.
+numpy<2; sys_platform == "darwin" and platform_machine == "x86_64"
 opencv-python>=4.1.1
+# OpenCV 4.12+ requires NumPy 2 on Python 3.9+.
+opencv-python<4.12; sys_platform == "darwin" and platform_machine == "x86_64"
 packaging>=20.0
 Pillow>=7.1.2
 PyYAML>=5.3.1

@@ -1,8 +1,14 @@
 """Verify tracing and requirements compatibility without model weights or network."""
 import logging
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
+
+import numpy as np
+import torch
+from packaging.markers import default_environment
+from packaging.requirements import Requirement
 
 from utils import general, torch_utils
 
@@ -78,3 +84,36 @@ def test_requirements_install_with_current_python(monkeypatch):
         [sys.executable, "-m", "pip", "install", "missing>=2"],
         [sys.executable, "-m", "pip", "install", "old>=2"],
     ]
+
+
+def test_torch_numpy_bridge():
+    # A successful import alone does not guarantee PyTorch's NumPy ABI works.
+    image = np.arange(12, dtype=np.float32).reshape(3, 4)
+    tensor = torch.from_numpy(image)
+    np.testing.assert_array_equal(tensor.numpy(), image)
+
+
+def test_intel_macos_numpy_and_opencv_constraints():
+    requirements = Path(__file__).resolve().parents[1] / "requirements.txt"
+    entries = [
+        Requirement(line.split("  #", 1)[0].strip())
+        for line in requirements.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+
+    def allowed(name, version, system, machine):
+        environment = default_environment()
+        environment.update(sys_platform=system, platform_machine=machine)
+        selected = [r for r in entries if r.name == name and
+                    (r.marker is None or r.marker.evaluate(environment))]
+        assert selected
+        return all(r.specifier.contains(version) for r in selected)
+
+    assert allowed("numpy", "1.26.4", "darwin", "x86_64")
+    assert not allowed("numpy", "2.6.0", "darwin", "x86_64")
+    assert allowed("opencv-python", "4.11.0.86", "darwin", "x86_64")
+    assert not allowed("opencv-python", "4.12.0.88", "darwin", "x86_64")
+    for system, machine in (("darwin", "arm64"), ("linux", "aarch64"),
+                            ("linux", "x86_64"), ("win32", "AMD64")):
+        assert allowed("numpy", "2.6.0", system, machine)
+        assert allowed("opencv-python", "4.12.0.88", system, machine)
